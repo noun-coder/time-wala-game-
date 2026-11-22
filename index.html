@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>टेम नहीं है</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">BUDHI KO</p>
+        <h1>बचाओ</h1>
+      </div>
+      <div class="stats">
+        <div class="stat"><span>SCORE</span><strong id="score">00000</strong></div>
+        <div class="stat best"><span>BEST</span><strong id="best">00000</strong></div>
+      </div>
+    </header>
+
+    <section class="arena" id="arena" aria-label="Chrono Dash game area">
+      <canvas id="gameCanvas" width="900" height="520"></canvas>
+      <div class="scanlines"></div>
+
+      <div class="hud">
+        <div class="time-card">
+          <div class="monitor-label"><span>ECG</span><b>LEAD II</b></div>
+          <div class="monitor-readout">
+            <strong id="time">30.0</strong>
+            <em>SEC</em>
+          </div>
+          <svg class="ecg-line" viewBox="0 0 130 24" aria-hidden="true">
+            <polyline points="0,13 18,13 23,13 27,9 31,13 44,13 48,13 52,2 57,22 62,13 78,13 82,13 86,9 90,13 130,13"></polyline>
+          </svg>
+        </div>
+        <div class="combo-card" id="comboCard">
+          <span>COMBO</span>
+          <strong id="combo">x1</strong>
+        </div>
+      </div>
+
+      <div class="overlay" id="overlay">
+        <div class="panel">
+          <p class="panel-kicker" id="panelKicker">READY?</p>
+          <h2 id="panelTitle">BEAT THE CLOCK</h2>
+          <p id="panelText">Collect heal. Avoid the virus and bacteria.<br>Use arrow keys or WASD to move.</p>
+          <button id="startButton">START RUN</button>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="legend">
+        <span><i class="dot shard"></i> +2 SEC / 100 pts</span>
+        <span><i class="dot glitch"></i> VIRUS / BACTERIA</span>
+      </div>
+      <p>ARROW KEYS / WASD</p>
+    </footer>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
