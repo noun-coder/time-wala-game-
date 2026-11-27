@@ -8,11 +8,15 @@ const scoreEl = document.getElementById("score");
 const bestEl = document.getElementById("best");
 const comboEl = document.getElementById("combo");
 const comboCard = document.getElementById("comboCard");
+const shieldBoostEl = document.getElementById("shieldBoost");
+const speedBoostEl = document.getElementById("speedBoost");
+const boostCard = document.getElementById("boostCard");
 const playerImage = new Image();
 playerImage.src = "player.png";
 playerImage.onload = draw;
 const healColor = "#57e389";
 const dangerColor = "#ff4d5a";
+const boostColors = { shield: "#57e389", speed: "#ffe66d" };
 
 let running = false;
 let last = 0;
@@ -24,12 +28,16 @@ let shake = 0;
 let flash = 0;
 let spawnTimer = 0;
 let hazardTimer = 0;
+let boosterSpawnTimer = randomBoosterDelay();
+let shieldTime = 0;
+let speedTime = 0;
 let best = Number(localStorage.getItem("chronoDashBest") || 0);
 bestEl.textContent = pad(best);
 
 const player = { x: 450, y: 260, r: 20, speed: 290, facing: 1 };
 let shards = [];
 let hazards = [];
+let booster = null;
 let particles = [];
 const keys = {};
 
@@ -73,6 +81,10 @@ function startGame() {
   comboTimer = 0;
   spawnTimer = 0;
   hazardTimer = 0;
+  boosterSpawnTimer = randomBoosterDelay();
+  shieldTime = 0;
+  speedTime = 0;
+  booster = null;
   player.x = canvas.logicalWidth / 2;
   player.y = canvas.logicalHeight / 2;
   shards = [];
@@ -102,6 +114,22 @@ function spawnShard() {
     r: 11,
     pulse: Math.random() * Math.PI * 2
   });
+}
+
+function spawnBooster() {
+  const margin = 45;
+  booster = {
+    x: margin + Math.random() * (canvas.logicalWidth - margin * 2),
+    y: 120 + Math.random() * (canvas.logicalHeight - 155),
+    r: 13,
+    pulse: Math.random() * Math.PI * 2,
+    life: 10,
+    kind: Math.random() < 0.5 ? "shield" : "speed"
+  };
+}
+
+function randomBoosterDelay() {
+  return 8 + Math.random() * 8;
 }
 
 function spawnHazard() {
@@ -146,10 +174,15 @@ function loop(now) {
 
 function update(dt) {
   timeLeft -= dt;
+  shieldTime = Math.max(0, shieldTime - dt);
+  speedTime = Math.max(0, speedTime - dt);
   comboTimer -= dt;
   if (comboTimer <= 0) combo = 1;
   comboCard.classList.toggle("active", combo > 1);
   comboEl.textContent = "x" + combo;
+  boostCard.classList.toggle("active", shieldTime > 0 || speedTime > 0);
+  shieldBoostEl.textContent = shieldTime > 0 ? shieldTime.toFixed(1) + "s" : "—";
+  speedBoostEl.textContent = speedTime > 0 ? speedTime.toFixed(1) + "s" : "—";
 
   let dx = 0, dy = 0;
   if (keys.arrowleft || keys.a) dx--;
@@ -159,8 +192,9 @@ function update(dt) {
   if (keys.arrowleft || keys.a) player.facing = 1;
   if (keys.arrowright || keys.d) player.facing = -1;
   if (dx && dy) { dx *= 0.707; dy *= 0.707; }
-  player.x = Math.max(20, Math.min(canvas.logicalWidth - 20, player.x + dx * player.speed * dt));
-  player.y = Math.max(20, Math.min(canvas.logicalHeight - 20, player.y + dy * player.speed * dt));
+  const movementSpeed = player.speed * (speedTime > 0 ? 1.7 : 1);
+  player.x = Math.max(20, Math.min(canvas.logicalWidth - 20, player.x + dx * movementSpeed * dt));
+  player.y = Math.max(20, Math.min(canvas.logicalHeight - 20, player.y + dy * movementSpeed * dt));
 
   spawnTimer -= dt;
   if (spawnTimer <= 0) {
@@ -172,6 +206,18 @@ function update(dt) {
   if (hazardTimer <= 0) {
     if (hazards.length > 12) hazards.shift();
     hazardTimer = 4;
+  }
+
+  if (booster) {
+    booster.life -= dt;
+    booster.pulse += dt * 5;
+    if (booster.life <= 0) booster = null;
+  } else {
+    boosterSpawnTimer -= dt;
+    if (boosterSpawnTimer <= 0) {
+      spawnBooster();
+      boosterSpawnTimer = randomBoosterDelay();
+    }
   }
 
   for (let i = shards.length - 1; i >= 0; i--) {
@@ -188,6 +234,16 @@ function update(dt) {
     }
   }
 
+  if (booster && distance(player, booster) < player.r + booster.r) {
+    if (booster.kind === "shield") {
+      shieldTime = 5;
+    } else {
+      speedTime = 5;
+    }
+    burst(booster.x, booster.y, boostColors[booster.kind], 20);
+    booster = null;
+  }
+
   for (let i = hazards.length - 1; i >= 0; i--) {
     const h = hazards[i];
     h.x += h.vx * dt;
@@ -195,12 +251,16 @@ function update(dt) {
     h.spin += dt * 4;
     if (distance(player, h) < player.r + h.r * 0.72) {
       hazards.splice(i, 1);
-      timeLeft -= 4;
-      combo = 1;
-      comboTimer = 0;
-      shake = 10;
-      flash = 0.2;
-      burst(player.x, player.y, dangerColor, 24);
+      if (shieldTime > 0) {
+        burst(h.x, h.y, boostColors.shield);
+      } else {
+        timeLeft -= 4;
+        combo = 1;
+        comboTimer = 0;
+        shake = 10;
+        flash = 0.2;
+        burst(player.x, player.y, dangerColor, 24);
+      }
     } else if (h.x < -60 || h.x > canvas.logicalWidth + 60 || h.y < -60 || h.y > canvas.logicalHeight + 60) {
       hazards.splice(i, 1);
     }
@@ -248,7 +308,7 @@ function draw() {
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
   }
 
-  ctx.strokeStyle = "rgba(127, 252, 255, 0.05)";
+  ctx.strokeStyle = "rgba(87, 227, 137, 0.05)";
   ctx.beginPath();
   ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h);
   ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2);
@@ -264,6 +324,34 @@ function draw() {
     ctx.scale(pulse, pulse);
     ctx.fillRect(-3.5, -shard.r, 7, shard.r * 2);
     ctx.fillRect(-shard.r, -3.5, shard.r * 2, 7);
+    ctx.restore();
+  }
+
+  if (booster) {
+    ctx.save();
+    ctx.translate(booster.x, booster.y);
+    ctx.rotate(Math.PI / 4);
+    const pulse = 1 + Math.sin(booster.pulse) * 0.1;
+    ctx.scale(pulse, pulse);
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = boostColors[booster.kind];
+    ctx.fillStyle = boostColors[booster.kind];
+    ctx.fillRect(-booster.r, -booster.r, booster.r * 2, booster.r * 2);
+    ctx.fillStyle = "#091523";
+    if (booster.kind === "shield") {
+      ctx.fillRect(-2, -booster.r * 0.65, 4, booster.r * 1.3);
+      ctx.fillRect(-booster.r * 0.65, -2, booster.r * 1.3, 4);
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(2, -booster.r * 0.7);
+      ctx.lineTo(-5, 1);
+      ctx.lineTo(0, 1);
+      ctx.lineTo(-2, booster.r * 0.7);
+      ctx.lineTo(5, -1);
+      ctx.lineTo(0, -1);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -320,9 +408,18 @@ function draw() {
 
   ctx.save();
   ctx.translate(player.x, player.y);
+  if (shieldTime > 0) {
+    ctx.beginPath();
+    ctx.arc(0, 0, player.r + 12 + Math.sin(performance.now() / 100) * 2, 0, Math.PI * 2);
+    ctx.strokeStyle = boostColors.shield;
+    ctx.lineWidth = 3;
+    ctx.shadowBlur = 18;
+    ctx.shadowColor = boostColors.shield;
+    ctx.stroke();
+  }
   ctx.scale(player.facing, 1);
   ctx.shadowBlur = 24;
-  ctx.shadowColor = "rgba(127, 252, 255, 0.8)";
+  ctx.shadowColor = speedTime > 0 ? boostColors.speed : "rgba(87, 227, 137, 0.8)";
   if (playerImage.complete && playerImage.naturalWidth > 0) {
     const size = 82;
     ctx.drawImage(playerImage, -size / 2, -size / 2, size, size);
